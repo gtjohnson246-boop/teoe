@@ -965,6 +965,24 @@ async function createGameScene() {
     monitorGlow.position.set(-9.1, 1.75, -6.1);
     destinationScene.add(monitorGlow);
 
+    const securityMapCanvas = document.createElement('canvas');
+    securityMapCanvas.width = 640;
+    securityMapCanvas.height = 480;
+    const securityMapContext = securityMapCanvas.getContext('2d');
+    if (!securityMapContext) {
+      throw new Error('Could not create the security camera map.');
+    }
+    const securityMapTexture = new CanvasTexture(securityMapCanvas);
+    securityMapTexture.colorSpace = SRGBColorSpace;
+    const securityMapDisplay = new Mesh(
+      new PlaneGeometry(1.12, 0.84),
+      new MeshBasicMaterial({ map: securityMapTexture, side: DoubleSide, toneMapped: false })
+    );
+    securityMapDisplay.name = 'live security camera room map';
+    securityMapDisplay.position.set(-9.92, 1.72, -6.1);
+    securityMapDisplay.rotation.y = -Math.PI / 2;
+    destinationScene.add(securityMapDisplay);
+
     furnishingBox('second collapsed bed frame', [2.6, 0.34, 3.4], [9.2, 0.34, -4.3], woodMaterial);
     furnishingBox('second dusty mattress', [2.5, 0.24, 3.25], [9.2, 0.63, -4.3], fadedFabric);
     furnishingBox('second dusty pillow', [1.25, 0.18, 0.72], [9.2, 0.82, -5.35], fadedFabric);
@@ -1305,6 +1323,99 @@ async function createGameScene() {
       ))
     });
 
+    let lastSecurityMapState = '';
+    const updateSecurityMap = () => {
+      const creatures = [
+        { name: 'SHARK', position: animatronicRoot.position, color: '#f05b50' },
+        { name: 'REX', position: diabolusRexRoot.position, color: '#f2b84b' }
+      ];
+      const creatureCells = creatures.map((creature) => ({
+        ...creature,
+        ...getRoomCell(creature.position.x, creature.position.z)
+      }));
+      const playerPosition = destinationActive
+        ? gameScene.camera.position
+        : { x: -12.2, z: -6.1 };
+      const playerCell = getRoomCell(playerPosition.x, playerPosition.z);
+      const mapState = [
+        ...creatureCells.map(({ name, column, row }) => `${name}:${column}:${row}`),
+        `YOU:${playerCell.column}:${playerCell.row}`
+      ].join('|');
+      if (mapState === lastSecurityMapState) return;
+      lastSecurityMapState = mapState;
+
+      const context = securityMapContext;
+      context.fillStyle = '#07100f';
+      context.fillRect(0, 0, securityMapCanvas.width, securityMapCanvas.height);
+      context.fillStyle = '#c2d7c8';
+      context.font = 'bold 25px monospace';
+      context.textAlign = 'center';
+      context.fillText('BUILDING CAMERA FEEDS', 320, 38);
+      context.fillStyle = '#6f9282';
+      context.font = '14px monospace';
+      context.fillText('LIVE ROOM LOCATIONS', 320, 60);
+
+      const gridX = 28;
+      const gridY = 76;
+      const cellWidth = 116;
+      const cellHeight = 91;
+      for (let row = 0; row < roomRowCenters.length; row += 1) {
+        for (let column = 0; column < roomColumnCenters.length; column += 1) {
+          const roomNumber = row * roomColumnCenters.length + column + 1;
+          const x = gridX + column * cellWidth;
+          const y = gridY + row * cellHeight;
+          context.fillStyle = roomNumber === 7 ? '#173129' : '#101c19';
+          context.fillRect(x + 3, y + 3, cellWidth - 7, cellHeight - 7);
+          context.strokeStyle = roomNumber === 7 ? '#7cb79a' : '#426557';
+          context.lineWidth = roomNumber === 7 ? 2 : 1;
+          context.strokeRect(x + 3.5, y + 3.5, cellWidth - 7, cellHeight - 7);
+          context.textAlign = 'left';
+          context.fillStyle = '#a8c0b2';
+          context.font = 'bold 15px monospace';
+          context.fillText(`CAM ${String(roomNumber).padStart(2, '0')}`, x + 10, y + 23);
+          context.fillStyle = '#6f9282';
+          context.font = '11px monospace';
+          const roomName = roomNumber === 7
+            ? 'TECH ROOM'
+            : roomNumber === 8
+              ? 'KITCHEN'
+              : roomNumber === 13
+                ? 'PARTY ROOM'
+                : 'ROOM';
+          context.fillText(roomName, x + 10, y + 40);
+        }
+      }
+
+      const drawMarker = (column, row, label, color, offset) => {
+        const x = gridX + column * cellWidth + cellWidth / 2 + offset;
+        const y = gridY + row * cellHeight + 61;
+        context.beginPath();
+        context.fillStyle = color;
+        context.arc(x, y, 7, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = '#f3eee1';
+        context.font = 'bold 10px monospace';
+        context.textAlign = 'center';
+        context.fillText(label, x, y + 19);
+      };
+
+      creatureCells.forEach((creature, index) => {
+        drawMarker(creature.column, creature.row, creature.name, creature.color, index * 24 - 12);
+      });
+      drawMarker(playerCell.column, playerCell.row, 'YOU', '#71c9ed', 0);
+
+      context.textAlign = 'left';
+      context.fillStyle = '#f05b50';
+      context.font = 'bold 12px monospace';
+      context.fillText('SHARK', 48, 465);
+      context.fillStyle = '#f2b84b';
+      context.fillText('REX', 178, 465);
+      context.fillStyle = '#71c9ed';
+      context.fillText('YOU', 278, 465);
+      securityMapTexture.needsUpdate = true;
+    };
+    updateSecurityMap();
+
     const getCreatureChaseTarget = (creature, targetX, targetZ) => {
       const currentCell = getRoomCell(creature.position.x, creature.position.z);
       const targetCell = getRoomCell(targetX, targetZ);
@@ -1534,6 +1645,7 @@ async function createGameScene() {
         delta,
         animatronicMoveSpeed
       );
+      updateSecurityMap();
     };
 
     const respawnFromAnimatronic = () => {
@@ -1549,8 +1661,8 @@ async function createGameScene() {
       destinationActive = true;
       transportStartedAt = performance.now() - 3000;
       movementKeys.clear();
-      gameScene.camera.position.set(-8, 1.65, -4);
-      cameraYaw = Math.PI;
+      gameScene.camera.position.set(-12.2, 1.65, -6.1);
+      cameraYaw = -Math.PI / 2;
       cameraPitch = 0;
       gameStatus.textContent = '';
       gameControls.textContent = "WASD / arrows · drag to look · E doors · M mask";
@@ -1563,13 +1675,13 @@ async function createGameScene() {
         if (!destinationActive && transportElapsed >= 1.55) {
           destinationActive = true;
           movementKeys.clear();
-          gameScene.camera.position.set(-8, 1.65, -4);
-          cameraYaw = Math.PI;
+          gameScene.camera.position.set(-12.2, 1.65, -6.1);
+          cameraYaw = -Math.PI / 2;
           cameraPitch = 0;
         }
         if (transportElapsed >= 2.6) {
           visionBlink.classList.remove('is-blinking');
-          gameStatus.textContent = 'You wake up in the tech room.';
+          gameStatus.textContent = 'You wake in the tech room. The monitors track both animatronics.';
           gameControls.textContent = "WASD / arrows · drag to look · E doors · M mask";
         }
         return 0;
