@@ -16,7 +16,7 @@ const backButton = document.getElementById('back-button');
 const deathRestartButton = document.getElementById('death-restart');
 const nightBackButton = document.getElementById('night-back-button');
 const graphicsResetMessage = 'Graphics paused after a device reset. Waiting for recovery...';
-const gamePixelRatioLimit = 1.25;
+const gamePixelRatioLimit = 1;
 const nightDurationMs = 2 * 60 * 1000;
 
 // Passcode UI Elements
@@ -423,7 +423,8 @@ async function createGameScene() {
     const brokenRoofLight = new DirectionalLight(0xb7c3c0, 0.9);
     brokenRoofLight.position.set(-4, 8, 3);
     brokenRoofLight.castShadow = true;
-    brokenRoofLight.shadow.mapSize.set(2048, 2048);
+    brokenRoofLight.shadow.mapSize.set(1024, 1024);
+    brokenRoofLight.shadow.autoUpdate = false;
     brokenRoofLight.shadow.camera.left = -34;
     brokenRoofLight.shadow.camera.right = 34;
     brokenRoofLight.shadow.camera.top = 28;
@@ -1999,11 +2000,6 @@ function renderGame(time) {
       nightBackButton.focus();
     }
   }
-  if (isInDestination && lastGameFrame !== 0 && time - lastGameFrame < 1000 / 30) {
-    gameAnimationFrame = requestAnimationFrame(renderGame);
-    return;
-  }
-
   const delta = lastGameFrame === 0 ? 0 : Math.min((time - lastGameFrame) / 1000, 0.05);
   lastGameFrame = time;
   const grabIntensity = livingRoom.updateEncounter(time);
