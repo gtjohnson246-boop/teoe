@@ -17,7 +17,7 @@ const deathRestartButton = document.getElementById('death-restart');
 const nightBackButton = document.getElementById('night-back-button');
 const graphicsResetMessage = 'Graphics paused after a device reset. Waiting for recovery...';
 const gamePixelRatioLimit = 1.25;
-const nightDurationMs = 6 * 60 * 1000;
+const nightDurationMs = 2 * 60 * 1000;
 
 // Passcode UI Elements
 const passcodeContainer = document.getElementById('passcode-container');
@@ -53,6 +53,7 @@ let maskCooldownUntil = 0;
 let maskWearTimeout = null;
 let nightElapsedMs = 0;
 let nightOver = false;
+let lastNightFrame = 0;
 let voiceAudioContext = null;
 let voiceAnalyser = null;
 let voiceSource = null;
@@ -120,6 +121,10 @@ function updateMaskButton() {
 
 function updateNightClock() {
   const elapsedMinutes = Math.floor((nightElapsedMs / nightDurationMs) * 360);
+  if (elapsedMinutes >= 360) {
+    nightClock.textContent = '6:00 AM';
+    return;
+  }
   const hour = Math.floor(elapsedMinutes / 60);
   const minute = elapsedMinutes % 60;
   const displayHour = hour % 12 || 12;
@@ -1261,6 +1266,7 @@ async function createGameScene() {
     const beginEncounter = () => {
       nightElapsedMs = 0;
       nightOver = false;
+      lastNightFrame = 0;
       nightComplete.hidden = true;
       updateNightClock();
       resetMask();
@@ -1981,16 +1987,10 @@ function renderGame(time) {
 
   const livingRoom = gameScene.livingRoom;
   const isInDestination = livingRoom.isDestinationActive;
-  if (isInDestination && lastGameFrame !== 0 && time - lastGameFrame < 1000 / 30) {
-    gameAnimationFrame = requestAnimationFrame(renderGame);
-    return;
-  }
-
-  const delta = lastGameFrame === 0 ? 0 : Math.min((time - lastGameFrame) / 1000, 0.05);
-  lastGameFrame = time;
-  const grabIntensity = livingRoom.updateEncounter(time);
+  const elapsedFrameMs = lastNightFrame === 0 ? 0 : Math.max(0, time - lastNightFrame);
+  lastNightFrame = time;
   if (!livingRoom.isPlayerDead && !nightOver) {
-    nightElapsedMs = Math.min(nightDurationMs, nightElapsedMs + delta * 1000);
+    nightElapsedMs = Math.min(nightDurationMs, nightElapsedMs + elapsedFrameMs);
     updateNightClock();
     if (nightElapsedMs >= nightDurationMs) {
       nightOver = true;
@@ -1999,6 +1999,14 @@ function renderGame(time) {
       nightBackButton.focus();
     }
   }
+  if (isInDestination && lastGameFrame !== 0 && time - lastGameFrame < 1000 / 30) {
+    gameAnimationFrame = requestAnimationFrame(renderGame);
+    return;
+  }
+
+  const delta = lastGameFrame === 0 ? 0 : Math.min((time - lastGameFrame) / 1000, 0.05);
+  lastGameFrame = time;
+  const grabIntensity = livingRoom.updateEncounter(time);
   if (nightOver) {
     const activeScene = livingRoom.isDestinationActive ? livingRoom.destinationScene : livingRoom.scene;
     gameScene.renderer.render(activeScene, gameScene.camera);
@@ -2185,6 +2193,7 @@ backButton.addEventListener('click', () => {
   cancelAnimationFrame(gameAnimationFrame);
   gameAnimationFrame = 0;
   lastGameFrame = 0;
+  lastNightFrame = 0;
 });
 
 gameCanvas.addEventListener('pointerdown', (event) => {
@@ -2268,6 +2277,7 @@ document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(gameAnimationFrame);
     gameAnimationFrame = 0;
     lastGameFrame = 0;
+    lastNightFrame = 0;
     movementKeys.clear();
   } else if (!gameScreen.hidden) {
     startGameScene();
@@ -2278,6 +2288,7 @@ gameCanvas.addEventListener('webglcontextlost', (event) => {
   cancelAnimationFrame(gameAnimationFrame);
   gameAnimationFrame = 0;
   lastGameFrame = 0;
+  lastNightFrame = 0;
 
   if (!gameScreen.hidden) {
     gameStatus.textContent = graphicsResetMessage;
