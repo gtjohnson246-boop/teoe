@@ -256,6 +256,26 @@ body {
   background: rgba(4, 3, 3, 0.88);
 }
 
+.night-complete {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(4, 5, 4, 0.9);
+}
+
+.night-complete-card {
+  width: min(100%, 32rem);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 1px solid rgba(194, 182, 136, 0.8);
+  background: radial-gradient(ellipse at 50% 0%, rgba(119, 111, 63, 0.28), transparent 70%), #090a08;
+  color: #f5e9ce;
+  text-align: center;
+  box-shadow: 0 0 3rem rgba(117, 106, 49, 0.24);
+}
+
 .death-card {
   width: min(100%, 32rem);
   padding: clamp(1.5rem, 5vw, 3rem);
@@ -358,6 +378,22 @@ body {
 
 .game-status[data-error="true"] {
   color: #ffd0c7;
+}
+
+.night-clock {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  left: 1rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(245, 233, 206, 0.45);
+  border-radius: 0.12em;
+  background: rgba(5, 5, 5, 0.72);
+  color: #fff8e8;
+  font: 1.2rem "Volter Goldfish", sans-serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 5px #000;
 }
 
 .game-controls {

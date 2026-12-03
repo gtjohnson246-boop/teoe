@@ -60,7 +60,16 @@
             <button id="death-restart" class="play-button" type="button">Wake up again</button>
           </div>
         </section>
+        <section id="night-complete" class="night-complete" role="dialog" aria-modal="true" aria-labelledby="night-complete-title" hidden>
+          <div class="night-complete-card">
+            <p class="death-kicker">ABANDONED BUILDING</p>
+            <h2 id="night-complete-title">6:00 AM</h2>
+            <p>You survived the night.</p>
+            <button id="night-back-button" class="play-button" type="button">Back to menu</button>
+          </div>
+        </section>
         <p id="game-status" class="game-status" role="status" aria-live="polite"></p>
+        <p id="night-clock" class="night-clock" role="timer" aria-label="Night time">12:00 AM</p>
         <span class="game-reticle" aria-hidden="true"></span>
         <p id="game-controls" class="game-controls">Drag to look around the living room from the couch · M wears the mask for 5 seconds</p>
         <button id="mask-toggle" class="mask-toggle" type="button" aria-pressed="false">Wear mask (M)</button>

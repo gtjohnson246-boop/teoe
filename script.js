@@ -7,13 +7,17 @@ const bloodOverlay = document.getElementById('blood-overlay');
 const maskOverlay = document.getElementById('mask-overlay');
 const visionBlink = document.getElementById('vision-blink');
 const animatronicDeath = document.getElementById('animatronic-death');
+const nightComplete = document.getElementById('night-complete');
 const gameStatus = document.getElementById('game-status');
+const nightClock = document.getElementById('night-clock');
 const gameControls = document.getElementById('game-controls');
 const maskToggleButton = document.getElementById('mask-toggle');
 const backButton = document.getElementById('back-button');
 const deathRestartButton = document.getElementById('death-restart');
+const nightBackButton = document.getElementById('night-back-button');
 const graphicsResetMessage = 'Graphics paused after a device reset. Waiting for recovery...';
 const gamePixelRatioLimit = 1.25;
+const nightDurationMs = 6 * 60 * 1000;
 
 // Passcode UI Elements
 const passcodeContainer = document.getElementById('passcode-container');
@@ -47,6 +51,8 @@ const maskWearDurationMs = 5000;
 const maskCooldownDurationMs = 30000;
 let maskCooldownUntil = 0;
 let maskWearTimeout = null;
+let nightElapsedMs = 0;
+let nightOver = false;
 let voiceAudioContext = null;
 let voiceAnalyser = null;
 let voiceSource = null;
@@ -110,6 +116,14 @@ function updateMaskButton() {
     maskToggleButton.disabled = false;
     maskToggleButton.textContent = 'Wear mask (M)';
   }
+}
+
+function updateNightClock() {
+  const elapsedMinutes = Math.floor((nightElapsedMs / nightDurationMs) * 360);
+  const hour = Math.floor(elapsedMinutes / 60);
+  const minute = elapsedMinutes % 60;
+  const displayHour = hour % 12 || 12;
+  nightClock.textContent = `${displayHour}:${String(minute).padStart(2, '0')} AM`;
 }
 
 window.setInterval(updateMaskButton, 100);
@@ -1245,6 +1259,10 @@ async function createGameScene() {
     const techRoomDoors = [];
     let interiorWalls = [];
     const beginEncounter = () => {
+      nightElapsedMs = 0;
+      nightOver = false;
+      nightComplete.hidden = true;
+      updateNightClock();
       resetMask();
       stopCharacterVoice();
       resetGrabSound();
@@ -1971,6 +1989,21 @@ function renderGame(time) {
   const delta = lastGameFrame === 0 ? 0 : Math.min((time - lastGameFrame) / 1000, 0.05);
   lastGameFrame = time;
   const grabIntensity = livingRoom.updateEncounter(time);
+  if (!livingRoom.isPlayerDead && !nightOver) {
+    nightElapsedMs = Math.min(nightDurationMs, nightElapsedMs + delta * 1000);
+    updateNightClock();
+    if (nightElapsedMs >= nightDurationMs) {
+      nightOver = true;
+      movementKeys.clear();
+      nightComplete.hidden = false;
+      nightBackButton.focus();
+    }
+  }
+  if (nightOver) {
+    const activeScene = livingRoom.isDestinationActive ? livingRoom.destinationScene : livingRoom.scene;
+    gameScene.renderer.render(activeScene, gameScene.camera);
+    return;
+  }
   let forward = Number(movementKeys.has('KeyW') || movementKeys.has('ArrowUp'))
     - Number(movementKeys.has('KeyS') || movementKeys.has('ArrowDown'));
   let strafe = Number(movementKeys.has('KeyD') || movementKeys.has('ArrowRight'))
@@ -2132,6 +2165,10 @@ deathRestartButton.addEventListener('click', () => {
   gameScene?.livingRoom?.respawnFromAnimatronic();
 });
 
+nightBackButton.addEventListener('click', () => {
+  backButton.click();
+});
+
 maskToggleButton.addEventListener('click', () => {
   setMaskWorn(!maskWorn);
 });
@@ -2186,7 +2223,7 @@ gameCanvas.addEventListener('pointerup', stopLooking);
 gameCanvas.addEventListener('pointercancel', stopLooking);
 
 window.addEventListener('keydown', (event) => {
-  if (gameScreen.hidden) return;
+  if (gameScreen.hidden || nightOver) return;
   if (event.code === 'KeyM') {
     if (!event.repeat) {
       event.preventDefault();
